@@ -1,0 +1,25 @@
+*.bin
+*.o
+*.out
+z1_anchor.dat*
+qmc_data_*.dat
+slurm-*.out
+__pycache__/
+*.pyc
+
+# Local builds, results and manuscript files
+/build/
+/results/
+*.tex
+*.bib
+*.pdf
+*.aux
+*.bbl
+*.blg
+*.log
+*.toc
+*.synctex*
+*.zip
+*referee*
+*report_letter*
+*.DS_Store
