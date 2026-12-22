@@ -2,6 +2,8 @@
 
 The direct solver computes reduced-state Rényi moments from one ensemble at a fixed temperature. It has no MPI, parallel-tempering or free-energy solver dependency. The implementation is derived from the direct modules in [itay-hen/pmr-renyi at e66cfc4](https://github.com/itay-hen/pmr-renyi/tree/e66cfc4b0cad8f08220b331779df6570c0c35db8/direct). The optional comparison builds an external baseline from a separate checkout.
 
+For the saved runs, start with [Reproduce v34](#reproduce-v34). For a new Hamiltonian, start with [the word sampler](#quick-check-and-one-run).
+
 ## Direct replica reconnection
 
 [words/pmr.hpp](direct/words/pmr.hpp) works at a single inverse temperature. On each ordered sequence of replica-tagged PMR shifts it reconstructs the roots for every requested subsystem. Sites outside the subsystem close within each copy. Sites inside close around the cycle of copies. Unused root labels contribute an inverse multiplicity. The code evaluates the hopping amplitudes and a single exponential divided difference anew for each admissible connection.
@@ -35,7 +37,7 @@ These examples estimate the same four-site subsystem of the nine-spin Heisenberg
 
 ## Collective updates from PMR tables
 
-[collective.cpp](direct/words/collective.cpp) reads the same finite PMR tables as the word sampler, including arbitrary replica permutations. No graph data are required. Each local transition is paired with an independent alternative drawn from its support with probability proportional to its magnitude. The two entries have the same joint weight in either order. The code enforces all shared labels, counts independent choices, samples a new connection and redraws its compatible labels. A single choice can change many permutations. It recomputes the PMR divided difference for the new physical sequence.
+[collective.cpp](direct/words/collective.cpp) reads the same finite PMR tables as the word sampler, including arbitrary replica permutations. No graph data are required. In pairing mode each local transition is paired with an independent alternative drawn from its support with probability proportional to its magnitude. The two entries have the same joint weight in either order. The code enforces all shared labels, counts independent choices, samples a new connection and redraws its compatible labels. A single choice can change many permutations. It recomputes the PMR divided difference for the new physical sequence.
 
 The supports are grouped by ordered site list. Each diagonal is shifted by its minimum and, when the zero input would have zero diagonal weight, padded by the maximum hop magnitude on the support or by one if it has no hops. Thus the completely zero diagonal is always available. These scalar shifts cancel in the entropy. Equal nonzero positive binary entries whose allowed tuples are exactly the solutions of leg equalities are automatically represented by independent bits. Use --pairs-only to force independent alternative draws everywhere.
 
@@ -48,11 +50,7 @@ Columns pK, reK and imK are the conditional connection probability and the real 
 
 The tests compare counts and complex phase sums with exhaustive enumeration. They also compare the table implementation and the earlier fast spin paths on the same decorations. The archived v32 wall times belong to the fast spin code. They measure neither the general table reader nor the forced pairing scheme.
 
-To run the mixed-dimension checks with eight workers, use the commands below. Omit the executable and worker count to analyze archived blocks. The repeat uses independent seeds for the two zero-flux higher orders.
-
-    python3 direct/words/pair_runs.py results/pairs build/collective 8
-    python3 direct/words/pair_runs.py results/pair_repeat build/collective 8 --repeat
-    python3 direct/pairs_v33.py results/pairs results/figures
+**Check how often the connection changes.** Pairing applies to general finite tables, but constraints on neighboring labels can leave few compatible alternatives. On the four-site mixed system, the median ratio of pairing to word standard errors was 1.99 at equal step count. In some pairing runs the connection seldom changed even though nearly every proposal was accepted. Inspect `seam` by block and compare independent starts. See [the archived mixing check](bench/README.md#checking-the-mixed-system) for a reproducible example.
 
 ## User-supplied Hamiltonians
 
@@ -70,15 +68,46 @@ This reference evaluator guards the range of the scaled diagonal nodes at 650 an
 
 `python3 verify.py` compiles the executables in `build/`, enumerates short words, checks a partial transpose, tests the graph weights and compares all nine rotated benchmark matrices and cuts with independent calculations. It also checks the cycle acceptance factors for 1,188 choices of block length and multiplicities. The hosted workflow is configured to run the same tests on Linux. For the local benchmark we used Apple Clang 21, Python 3.13 and MPICH 5.0.3 on arm64. Seeds specify the sampling design. Floating-point arithmetic and C++ random distributions may give different trajectories on other platforms.
 
-Run these commands from the repository root. Use the separate archive to reanalyze saved blocks. A fresh simulation requires an unused results directory.
+### Reproduce v34
+
+Use a clean checkout with no existing `results/` directory. Run all commands from the repository root. The separate `renyi_reproduction_v34.zip` archive contains the saved measurements and a [v34 code snapshot](https://github.com/itay-hen/pmr-reconnection/tree/1424b65a2860ab2d1afae9c8f8a0d929a940fe2f). Extract only the data so the analysis uses the scripts in this checkout. The commands regenerate summaries and figures in place. The analysis requires Python 3.10+ with NumPy, SciPy and Matplotlib.
 
 ```sh
+unzip /path/to/renyi_reproduction_v34.zip 'results/*' -x 'results/figures/*'
 python3 reproduce_v32.py analyze results
-python3 reproduce_v32.py direct fresh
-python3 reproduce_v32.py compare fresh --base /path/to/pmr-renyi --jobs 8
+python3 direct/words/pair_runs.py results/pairs
+python3 direct/words/pair_runs.py results/pair_repeat --repeat
+python3 direct/pairs_v33.py results/pairs results/figures
+python3 bench/tables_v34.py results/tables --figures results/figures
+python3 refit.py
+python3 contrasts.py
 ```
 
-The last command is optional and computationally expensive. It requires MPICH or a compatible local MPI compiler. Set `MPICXX` to an absolute compiler path if it is outside PATH. The external checkout must contain commit `73f924bd8168cad082e899b975bef3a932e1a931`. No checkout or remote is modified. [Benchmark notes](bench/README.md) describe the timing boundaries and statistical limitations. Use `python3 reproduce_v32.py plots results` to reanalyze the benchmark only.
+Expect 12 PDFs under `results/figures/`. Nine retain the suffix `_v32`, two use `_v33` and one uses `_v34`. The manuscript uses `_v34` for all twelve. The fixed-sweep comparison is in `results/tables/summary.csv`. The equal-time comparison is in `results/comparison/benchmark_v32.csv`.
+
+[refit.py](refit.py) independently solves the free-energy equations for 140 saved jobs. [contrasts.py](contrasts.py) uses the regenerated per-run estimates to compare error ratios across sizes and temperatures. Both scripts expect `results/comparison/` at the repository root. See [benchmark outputs](bench/README.md#offline-checks) for the inputs and interpretation.
+
+### Run fresh simulations
+
+Use a separate checkout with no `results/` directory. The first command builds and checks the executables. The repeat uses independent seeds for the two higher orders at zero phase.
+
+```sh
+python3 reproduce_v32.py direct results
+python3 direct/words/pair_runs.py results/pairs build/collective 8
+python3 direct/words/pair_runs.py results/pair_repeat build/collective 8 --repeat
+python3 direct/pairs_v33.py results/pairs results/figures
+python3 bench/tables_v34.py results/tables --exe build/collective --figures results/figures
+```
+
+To generate new time-matched measurements, run the optional commands below. They require MPICH or a compatible MPI compiler and a separate checkout of [itay-hen/pmr-renyi at 73f924b](https://github.com/itay-hen/pmr-renyi/tree/73f924bd8168cad082e899b975bef3a932e1a931). The build reads the pinned commit with `git show` and instruments a temporary copy. Set `MPICXX` if the compiler is outside PATH. Elapsed times and the number of direct steps depend on the machine and its load.
+
+```sh
+python3 reproduce_v32.py compare results --base /path/to/pmr-renyi --jobs 8
+python3 refit.py
+python3 contrasts.py
+```
+
+### Results layout
 
 | Results subdirectory | Contents |
 | --- | --- |
@@ -87,6 +116,8 @@ The last command is optional and computationally expensive. It requires MPICH or
 | long | 48 long open-chain runs |
 | repeat3 | 24 further third-order runs after a start dependence check |
 | data, followup | 216 exploratory and 120 follow-up runs, kept separate |
+| pairs, pair_repeat | 96 mixed-system runs and 48 independent repeats |
+| tables | 144 runs comparing paired and automatic table choices at fixed sweep count |
 | comparison | 108 short and 32 longer time budgets, with paired direct measurements |
 | figures | Regenerated vector plots and schematics |
 
