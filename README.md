@@ -8,7 +8,7 @@ The direct solver computes reduced-state Rényi moments from one ensemble at a f
 
 For a family of subsystems containing the empty set, the chain samples the sum of the absolute path weights multiplied by fixed positive biases. The output columns `pK`, `reK` and `imK` are block means of the conditional probability of connection K and its product with the real and imaginary parts of the phase. For integer order `a` the moment is the ratio of the pooled `reK` to `re0` multiplied by `eta0 / etaK`. Divide its negative natural logarithm by `a-1` for entropy in nats. Compare independent runs and retain their pairing across cuts. Nonpositive sample means, unresolved phases and poor mixing require investigation.
 
-[graphs/thermal.cpp](direct/graphs/thermal.cpp) adds optional collective moves for Ising and bipartite Heisenberg models. Its `weighted` mode uses the PMR divided difference in both acceptance and the pre-acceptance graph observable. See [graph notes](direct/graphs/README.md). The graph decompositions are model specific. The general code accepts finite local dimensions, arbitrary subsystems, state-dependent hops, diagonal controls, zeros and complex phases. Neither sampler guarantees efficient equilibration.
+[graphs/thermal.cpp](direct/graphs/thermal.cpp) adds optional collective moves for Ising and bipartite Heisenberg models. Its `weighted` mode uses the PMR divided difference in both acceptance and the pre-acceptance graph observable. See [graph notes](direct/graphs/README.md). The fast spin paths use equality constraints detected automatically by the general implementation on the same shifted tables. The general code accepts finite local dimensions, arbitrary subsystems, state-dependent hops, diagonal controls, zeros and complex phases. Neither sampler guarantees efficient equilibration.
 
 ## Quick check and one run
 
@@ -32,6 +32,27 @@ build/thermal h32 9 2 4 0 0.5 0.35 weighted 1024 128 1024 11830300 > build/graph
 ```
 
 These examples estimate the same four-site subsystem of the nine-spin Heisenberg model. The graph calculation uses a local change of basis and the `weighted` pre-acceptance measurement. Each job is a single stochastic run. Use multiple starts to assess equilibration. The supplied single-run examples are for the interface only.
+
+## Collective updates from PMR tables
+
+[collective.cpp](direct/words/collective.cpp) reads the same finite PMR tables as the word sampler, including arbitrary replica permutations. No graph data are required. Each local transition is paired with an independent alternative drawn from its support with probability proportional to its magnitude. The two entries have the same joint weight in either order. The code enforces all shared labels, counts independent choices, samples a new connection and redraws its compatible labels. A single choice can change many permutations. It recomputes the PMR divided difference for the new physical sequence.
+
+The supports are grouped by ordered site list. Each diagonal is shifted by its minimum and, when the zero input would have zero diagonal weight, padded by the maximum hop magnitude on the support or by one if it has no hops. Thus the completely zero diagonal is always available. These scalar shifts cancel in the entropy. Equal nonzero positive binary entries whose allowed tuples are exactly the solutions of leg equalities are automatically represented by independent bits. Use --pairs-only to force independent alternative draws everywhere.
+
+    python3 verify.py
+    python3 direct/words/examples.py build/models
+    build/collective build/models/flux.txt 8192 128 1024 2718000 --pairs-only > build/check.csv
+    build/collective build/n9_b0.5.txt 8192 128 1024 7390300 > build/h32.csv
+
+Columns pK, reK and imK are the conditional connection probability and the real and imaginary parts of its phase-weighted value, all multiplied by the pre-test importance weight omega. Pool each column across blocks before forming ratios. The pK sum equals the block mean of omega. Columns seam, word and both report fractions of all sweeps with accepted changes to the connection, the physical permutation sequence, or both. The mean phase may be small. A large acceptance rate alone gives no assurance of mixing. Dense support tables may be exponentially large. The reference implementation scans rows to find the current transition.
+
+The tests compare counts and complex phase sums with exhaustive enumeration. They also compare the table implementation and the earlier fast spin paths on the same decorations. The archived v32 wall times belong to the fast spin code. They measure neither the general table reader nor the forced pairing scheme.
+
+To run the mixed-dimension checks with eight workers, use the commands below. Omit the executable and worker count to analyze archived blocks. The repeat uses independent seeds for the two zero-flux higher orders.
+
+    python3 direct/words/pair_runs.py results/pairs build/collective 8
+    python3 direct/words/pair_runs.py results/pair_repeat build/collective 8 --repeat
+    python3 direct/pairs_v33.py results/pairs results/figures
 
 ## User-supplied Hamiltonians
 
