@@ -13,3 +13,4 @@ for path,args in [('direct/words/test',[build/'enumerate']),('direct/graphs/test
 
 sp.run([build/'paired_test'],check=True)
 sp.run([build/'paired_graph_test',build/'n9_b0.5.txt'],check=True)
+sp.run([sys.executable,root/'bench/tables_v34.py','--check',build],check=True)

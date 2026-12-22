@@ -48,6 +48,14 @@ void compare(std::istream& input,bool exchange){
     pmr::require(error<1.e-9,"spin reduction failed");
 }
 int main(int argc,char** argv){
+    if(argc==3 && std::string(argv[1])=="--count"){
+        std::ifstream f(argv[2]);pmr::Model m(f);
+        pmr::paired::Sampler s(m,100,true);
+        int flat=0;
+        for(const auto& t:s.tables)flat+=t.flat;
+        std::cout<<flat<<" "<<s.tables.size()<<"\n";
+        return 0;
+    }
     pmr::require(argc==2,"supply the nine-spin table");
     std::ifstream h(argv[1]);compare(h,true);
     std::istringstream spin(R"(3 2 0.4 6 4

@@ -26,3 +26,14 @@ For a time overrun larger than 1 percent, the driver repeats the affected direct
 The RMSE is the square root of the mean squared difference of individual finite-time estimates from the exact entropy. Each random draw in the paired bootstrap resamples complete budget identifiers with replacement. A ratio above one favors direct PMR. The intervals are pointwise percentile intervals based on 20000 resamples. With 8 or 12 jobs per cell they are descriptive. Plot labels show median paired durations. The budget changes between cells. Neither the largest ratio nor a line through the three lattice sizes establishes a scaling exponent.
 
 [validate.py](validate.py) compares the PMR tables with the physical spin Hamiltonian after local conjugations and checks the exact partial traces through two independent indexing conventions. [summarize.py](summarize.py) checks the matched run manifests and timing tolerance before writing the combined comparison table. The folder contains no vendored PT or MBAR implementation.
+
+## Collective updates at fixed sweep count
+
+The within-solver study uses [tables_v34.py](tables_v34.py). From the repository root run the following commands.
+
+    python3 verify.py
+    python3 bench/tables_v34.py results/tables --exe build/collective --figures results/figures
+
+Use a new results folder for fresh trials. Omit the --exe argument to reanalyze the saved blocks. The two modes differ only in the choice of local transitions. Both run the table reader, with identical PMR inputs, initial configurations, biases and seeds within each pair. The seed fixes the start, and the random streams subsequently diverge. Automatic mode uses an entire table wherever the equality test succeeds. Pairs-only mode draws a partner for each transition.
+
+There are 24 runs per mode per case. Each run discards 4096 sweeps and measures 32768. The fraction changing both quantities records accepted changes of both the replica connection and the physical sequence of replica and operator indices. The script calculates the RMSE of a single finite run against diagonalization and resamples the matched seeds. Elapsed seconds in the manifest include process launch and output. These measurements use a fixed number of sweeps. The single-rank wall-clock comparison above uses separate programs and budgets.
