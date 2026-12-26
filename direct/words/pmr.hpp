@@ -2,6 +2,8 @@
 // All amplitudes are those of K=-H, evaluated at the departure state.
 #pragma once
 #include <algorithm>
+#include <cfenv>
+#include <cstring>
 #include <cmath>
 #include <complex>
 #include <fstream>
@@ -179,6 +181,25 @@ struct Model {
             if (total%dim[i]!=0) return out;
         }
         V z; D nodes(w.hops.size()+1);
+        // During this score the word is fixed. Reconnection only changes
+        // roots. Copies evolve independently, even for interleaved hops.
+        // Cache individual factors, never the sum or product across copies.
+#if !defined(PMR_FULL_REPLAY) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+        struct Step { C value; double before, after; };
+        const bool reuse = count > 1 && !w.hops.empty() &&
+            w.hops.size() <= (64u << 20)/sizeof(Step) &&
+            z.max_size() >= w.root.size() && w.root.size() <= (16u << 20)/sizeof(int);
+        std::vector<Step> path(reuse ? w.hops.size() : 0);
+        V previous, same(reuse ? alpha : 0);
+        size_t valid = 0;
+#endif
+#if !defined(PMR_NO_DIAGONAL) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+        D local(alpha);
+#endif
+#if !defined(PMR_NO_DD_CACHE) && !defined(PMR_REFERENCE_DD) && !defined(__FAST_MATH__)
+        D saved;
+        double saved_dd = 0.;
+#endif
         for (size_t k=0;k<count;++k) {
             bool allowed=true;
             if (custom[k].empty()) {
@@ -203,22 +224,83 @@ struct Model {
                 if (!allowed) continue;
             }
             double x=0., ratio=0.;
-            for (int r=0;r<alpha;++r) x+=classical(z,r);
+#if !defined(PMR_FULL_REPLAY) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+            if (reuse) {
+                for (int r=0;r<alpha;++r)
+                    same[r]=!previous.empty() && std::equal(z.begin()+r*n,z.begin()+(r+1)*n,
+                                                            previous.begin()+r*n);
+                previous=z;
+            }
+#endif
+            for (int r=0;r<alpha;++r) {
+                const double e=classical(z,r);
+#if !defined(PMR_NO_DIAGONAL) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+                local[r]=e;
+#endif
+                x+=e;
+            }
             nodes[0]=beta*x;size_t j=0;C phase=1.;
             for (auto h:w.hops) {
                 const Term& a=hop[h.term];
-                C value=a.at(z,h.copy*n,dim);
+                C value;
+                double before,after;
+#if !defined(PMR_FULL_REPLAY) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+                const bool hit=reuse && j<valid && same[h.copy];
+                if (hit) value=path[j].value;
+                else
+#endif
+                value=a.at(z,h.copy*n,dim);
                 double magnitude=std::abs(value);
                 if (!magnitude) {allowed=false;break;}
                 ratio+=std::log(magnitude/a.rate);
                 phase*=value/magnitude;
-                x-=classical(z,h.copy);
-                a.apply(z,h.copy*n,dim);
-                x+=classical(z,h.copy);
+#if !defined(PMR_FULL_REPLAY) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+                if (hit) {
+                    before=path[j].before;
+                    after=path[j].after;
+                    // A previous cut may have stopped early on a zero hop.
+                    // Advance even on a hit so the next miss sees the right state.
+                    a.apply(z,h.copy*n,dim);
+                } else
+#endif
+                {
+#if !defined(PMR_NO_DIAGONAL) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+                    before=local[h.copy];
+#else
+                    before=classical(z,h.copy);
+#endif
+                    a.apply(z,h.copy*n,dim);
+                    after=classical(z,h.copy);
+#if !defined(PMR_FULL_REPLAY) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+                    if (reuse) path[j]={value,before,after};
+#endif
+                }
+#if !defined(PMR_NO_DIAGONAL) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+                local[h.copy]=after;
+#endif
+                x-=before;
+                x+=after;
                 nodes[++j]=beta*x;
             }
+#if !defined(PMR_FULL_REPLAY) && !defined(PMR_LEGACY_WALK) && !defined(__FAST_MATH__)
+            valid=j;
+#endif
             if (allowed) {
-                out.prob[k]=log_bias[k]-log_volume[k]+ratio+log_scaled_dd(nodes);
+                double dd;
+#if !defined(PMR_NO_DD_CACHE) && !defined(PMR_REFERENCE_DD) && !defined(__FAST_MATH__)
+                // The series exposes just one scalar. Match all ordered node bits.
+                if (count>1 && nodes.size() <= (16u << 20)/sizeof(double) &&
+                    std::fegetround()==FE_TONEAREST) {
+                    if (saved.size()!=nodes.size() ||
+                        std::memcmp(nodes.data(),saved.data(),nodes.size()*sizeof(double))) {
+                        saved_dd=log_scaled_dd(nodes);
+                        saved=nodes;
+                    }
+                    dd=saved_dd;
+                } else
+#endif
+                dd=log_scaled_dd(nodes);
+                out.prob[k]=log_bias[k]-log_volume[k]+ratio+dd;
                 out.phase[k]=phase;
             }
         }
