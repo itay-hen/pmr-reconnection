@@ -51,5 +51,8 @@ int main(int argc,char** argv) try {
         for(double v:sums) std::cout<<","<<v/bs;
         std::cout<<"\n";
     }
+#ifdef PMR_V37
+    std::cerr<<"v37 changes "<<chain.v37_changes<<"\n";
+#endif
     if(heat)heat->report(std::cerr);
 } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }
