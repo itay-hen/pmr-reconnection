@@ -70,3 +70,19 @@ The last command is optional and computationally expensive. It requires MPICH or
 | figures | Regenerated vector plots and schematics |
 
 Only source code, tests and program documentation belong in the repository. The original divided-difference evaluator used for the collective update is retained with its [license](direct/graphs/LICENSE.overlapPT).
+
+## Optional v37 proposals
+
+Use the [UPMR general source at 516ad80](https://github.com/itay-hen/upmr-qmc/tree/516ad8072888e6a75753be344e20125e0c0623ae/general) from [UPMR PR 1](https://github.com/itay-hen/upmr-qmc/pull/1). Set UPMR_GENERAL to that directory's absolute path. The standard build stays independent of it.
+
+The engine supplies word proposals including separated pairs, subcycles, re-rooting, reversal, exchange, group refresh, worms and open rotation. It also offers the timed and no-times blocks, exchange clusters, bridges, split/join, Euler tours and composite edits where applicable. These are proposals from an auxiliary law, with a correction to the local target. Keep native updates for connectivity. The small-system tests do not measure speedup.
+
+Compile the host with -DPMR_V37 and add the UPMR include directory. Build the auxiliary object separately without host macros and link it into the final executable.
+
+    c++ -O2 -std=c++17 -c "$UPMR_GENERAL/closed_proposal.cpp" -o v37.o
+
+For direct/words, compile direct.cpp with C++20. One in eight calls to Chain::step attempts an auxiliary proposal on a uniformly chosen root copy and the aggregate word. Every supported seam has vanishing total displacement. The proposal collapses equal shifts, then assigns a uniform term from each shift class and a uniform replica tag. The acceptance test includes the reverse tag probabilities, tagged Poisson base density, auxiliary factorial ratio, and the full recomputed cut score. No closure assumption is made for an individual copy.
+
+    python3 direct/words/v37_ed.py "$UPMR_GENERAL"
+
+The test checks replica moments against dense ED on a qubit, a ring and a mixed-dimension example over twelve independent seeds.

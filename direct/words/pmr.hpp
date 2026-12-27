@@ -1,3 +1,7 @@
+#ifdef PMR_V37
+#include "closed_proposal.hpp"
+#include <map>
+#endif
 // Direct PMR estimator on the product of finite cyclic groups.
 // All amplitudes are those of K=-H, evaluated at the departure state.
 #pragma once
@@ -348,7 +352,66 @@ struct Chain {
             else v.hops.push_back(add[b++]);
         }
     }
+#ifdef PMR_V37
+    // Every allowed seam has zero total displacement across all copies.
+    // Collapse by global shift, without assuming closure on any one copy.
+    V group_of;
+    std::vector<V> choices;
+    std::shared_ptr<pmr37::Proposal> proposal;
+    long v37_changes=0;
+    void init_v37() {
+        std::map<pmr37::Shift,int> table;
+        std::vector<pmr37::Shift> shifts;
+        for(int t=0;t<int(m.hop.size());t++) {
+            auto& a=m.hop[t];
+            pmr37::Shift shift;
+            for(int i=0;i<int(a.sites.size());i++) if(a.shift[i])
+                shift.push_back({a.sites[i],a.shift[i]});
+            std::sort(shift.begin(),shift.end());
+            auto result=table.emplace(shift,int(shifts.size()));
+            if(result.second){shifts.push_back(shift); choices.emplace_back();}
+            group_of.push_back(result.first->second);
+            choices[group_of.back()].push_back(t);
+        }
+        proposal=std::make_shared<pmr37::Proposal>(m.dim,shifts);
+    }
+    bool collective() {
+        if(!proposal) init_v37();
+        int offset=integer(m.alpha)*m.n;
+        V z(w.root.begin()+offset,w.root.begin()+offset+m.n),labels;
+        for(auto h:w.hops) labels.push_back(group_of[h.term]);
+        double ratio;
+        if(!proposal->draw(z,labels,gen(),ratio))return false;
+        Word v;
+        v.root=w.root;
+        std::copy(z.begin(),z.end(),v.root.begin()+offset);
+        for(int g:labels) {
+            auto& terms=choices[g];
+            v.hops.push_back({integer(m.alpha),terms[integer(int(terms.size()))]});
+        }
+        // The native score is relative to the tagged Poisson law.
+        // Restore that density and the reverse/forward tag selection law.
+        auto log_factor=[&](const Word& x) {
+            double a=-std::lgamma(x.hops.size()+1.);
+            for(auto h:x.hops) {
+                a+=std::log(m.beta*m.hop[h.term].rate);
+                a+=std::log(double(m.alpha)*choices[group_of[h.term]].size());
+            }
+            return a;
+        };
+        Score next=m.score(v);
+        ratio+=log_factor(v)-log_factor(w);
+        if(next.log_total==neg_inf || !(std::log(uniform())<next.log_total-cur.log_total+ratio))
+            return false;
+        ++v37_changes;
+        w=std::move(v);cur=std::move(next);
+        return true;
+    }
+#endif
     bool step() {
+#ifdef PMR_V37
+        if(integer(8)==0) return collective();
+#endif
         Word v=w;
         int move=integer(100);
         if (move<5) {
