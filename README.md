@@ -33,6 +33,16 @@ build/thermal h32 9 2 4 0 0.5 0.35 weighted 1024 128 1024 11830300 > build/graph
 
 These examples estimate the same four-site subsystem of the nine-spin Heisenberg model. The graph calculation uses a local change of basis and the `weighted` pre-acceptance measurement. Each job is a single stochastic run. Use multiple starts to assess equilibration. The supplied single-run examples are for the interface only.
 
+### Timed block heat bath
+
+The `--timed` flag adds the update of [timed.hpp](direct/words/timed.hpp) after every N steps, N being the number of sites. It first draws one connection with its conditional probability and lifts the word to event times drawn from their exact conditional law. Under a fixed connection the history of a site is a closed loop inside one copy, or one loop that passes through the copies of a replica cycle in order. The update redraws one such loop of a block of sites given the rest of the configuration. It adds virtual events, then resamples the block states on the resulting grid from the product of transfer matrices. Connection and times are then discarded. No acceptance test is involved, since the chain samples absolute weights and the phases enter the estimators only. Blocks are single sites, and pairs of sites that one hop moves together when the product of their dimensions is at most `PMR_TIMED_CAP` (a compile-time constant, 4 by default). The construction follows `trajectory.hpp` of [itay-hen/upmr-qmc](https://github.com/itay-hen/upmr-qmc).
+
+```sh
+build/direct build/models/mixed3.txt 8192 128 1024 129000 --timed > build/timed.csv
+```
+
+Without the flag the output is unchanged. The flag combines with `--cycles`. `--timed-only` replaces the ordinary steps and is meant for tests. It is not ergodic when a hop moves more sites than a block holds, or when hops that no block contains can only be created together. `python3 tests/check_timed.py` compares all three modes with exact traces on small models. On the four-site and three-site examples the update about halved the scatter between runs at about six times the CPU time, so it gave no gain at equal cost there; larger models were not measured.
+
 ## User-supplied Hamiltonians
 
 The plain text format is white-space delimited. See [examples.py](direct/words/examples.py) for complete examples.
@@ -71,18 +81,18 @@ The last command is optional and computationally expensive. It requires MPICH or
 
 Only source code, tests and program documentation belong in the repository. The original divided-difference evaluator used for the collective update is retained with its [license](direct/graphs/LICENSE.overlapPT).
 
-## Optional v37 proposals
+## Optional native v37 spin updates
 
-Use the [UPMR general source at 516ad80](https://github.com/itay-hen/upmr-qmc/tree/516ad8072888e6a75753be344e20125e0c0623ae/general) from [UPMR PR 1](https://github.com/itay-hen/upmr-qmc/pull/1). Set UPMR_GENERAL to that directory's absolute path. The standard build stays independent of it.
+Set UPMR_GENERAL to the absolute path of [upmr-qmc/general at 6d869d9](https://github.com/itay-hen/upmr-qmc/tree/6d869d9e96a62937ef8e0679addfbe8b5e99cd71/general) from [upmr-qmc PR 1](https://github.com/itay-hen/upmr-qmc/pull/1). The default build is independent of this checkout. The [shared spin-½ API](https://github.com/itay-hen/upmr-qmc/blob/6d869d9e96a62937ef8e0679addfbe8b5e99cd71/general/SPIN_HALF.md) evaluates the physical PMR modulus at the requested β with packed XOR flips and parity masks. It supports local and subcycle moves, both re-rooting laws, reversal, exchange, relation refresh, worm and rotation, both block samplers, clusters, bridges, split/join, composite edits and Euler tours.
 
-The engine supplies word proposals including separated pairs, subcycles, re-rooting, reversal, exchange, group refresh, worms and open rotation. It also offers the timed and no-times blocks, exchange clusters, bridges, split/join, Euler tours and composite edits where applicable. These are proposals from an auxiliary law, with a correction to the local target. Keep native updates for connectivity. The small-system tests do not measure speedup.
+Compile closed_proposal.cpp as a separate C++17 translation unit. Add -DPMR_V37 and the include path to the host, then link v37.o. No network access is needed at run time.
 
-Compile the host with -DPMR_V37 and add the UPMR include directory. Build the auxiliary object separately without host macros and link it into the final executable.
+    c++ -O3 -std=c++17 -c "$UPMR_GENERAL/closed_proposal.cpp" -o v37.o
 
-    c++ -O2 -std=c++17 -c "$UPMR_GENERAL/closed_proposal.cpp" -o v37.o
+The default host draw uses the mixture. To choose a particular kernel compile the host C++ code with e.g. -DPMR_SPIN_MOVE=timed, -DPMR_SPIN_MOVE=confluent or -DPMR_SPIN_MOVE=supported_worm. Missing supports and open endpoints give self-loops. Keep the ordinary updates for connectivity. A different host measure requires the full target ratio and the reverse proposal correction from the engine. The tests below exercise small models. Measure the slow observable separately before choosing a production schedule.
 
-For direct/words, compile direct.cpp with C++20. One in eight calls to Chain::step attempts an auxiliary proposal on a uniformly chosen root copy and the aggregate word. Every supported seam has vanishing total displacement. The proposal collapses equal shifts, then assigns a uniform term from each shift class and a uniform replica tag. The acceptance test includes the reverse tag probabilities, tagged Poisson base density, auxiliary factorial ratio, and the full recomputed cut score. No closure assumption is made for an individual copy.
+Build direct/words/direct.cpp as C++20. One in eight step calls selects a root copy and the aggregate word. For binary dimensions the proposal uses the physical diagonal (local tables of up to 20 sites) and aggregate Poisson rates summed over copies and terms of the same displacement. The outer check includes all interactions, the cut score, the tagged Poisson density and the reverse probabilities for uniform term and copy assignments. Individual copies can be open. Mixed dimensions use the general auxiliary kernel. The independent --timed option remains available.
 
     python3 direct/words/v37_ed.py "$UPMR_GENERAL"
 
-The test checks replica moments against dense ED on a qubit, a ring and a mixed-dimension example over twelve independent seeds.
+Twelve independent seeds check replica moments on a qubit, a ring and a mixed-dimension fixture, including a ring run with --timed.

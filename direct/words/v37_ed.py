@@ -15,11 +15,11 @@ with tempfile.TemporaryDirectory() as d:
     exe=Path(d)/'direct'
     subprocess.run([os.getenv('CXX','c++'),'-std=c++20','-O2','-DPMR_V37','-I',lib,src,
                     lib/'closed_proposal.cpp','-o',exe],check=True)
-    for name in ['qubit','ring','mixed2']:
+    for name,options in [('qubit',[]),('ring',[]),('mixed2',[]),('ring',['--timed'])]:
         model=Path(d)/'model'
         model.write_text(prepare(name))
         def chain(seed):
-            r=subprocess.run([exe,model,'3000','40','1200',str(seed)],capture_output=True,text=True,check=True)
+            r=subprocess.run([exe,model,'3000','40','1200',str(seed),*options],capture_output=True,text=True,check=True)
             assert int(r.stderr.split('v37 changes ')[1].split()[0])>0
             return np.loadtxt(io.StringIO(r.stdout),skiprows=1,delimiter=',')[:,4::3].mean(0)
         with ThreadPoolExecutor(4) as pool:
@@ -31,5 +31,5 @@ with tempfile.TemporaryDirectory() as d:
         # Test zero-mean linear contrasts without taking logs of noisy ratios.
         diff=x[:,1:]-x[:,0:1]*target[1:]
         se=diff.std(0,ddof=1)/np.sqrt(len(diff))
-        print(name,'ratio',x.mean(0)/x[:,0].mean(),'ED',target,'z',diff.mean(0)/se,flush=True)
+        print(name,*options,'ratio',x.mean(0)/x[:,0].mean(),'ED',target,'z',diff.mean(0)/se,flush=True)
         assert np.all(np.abs(diff.mean(0))<6*se+1e-12)

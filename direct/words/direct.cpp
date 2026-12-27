@@ -1,17 +1,38 @@
 #include "cycles.hpp"
+#include "timed.hpp"
+#ifndef PMR_TIMED_CAP
+#define PMR_TIMED_CAP 4   // largest dimension of a two-site block
+#endif
 #include <memory>
 #include <iostream>
 #include <iomanip>
 using namespace pmr;
 int main(int argc,char** argv) try {
-    require(argc==6 || (argc==7 && std::string(argv[6])=="--cycles"),"Usage: direct model.txt warmup blocks steps_per_block seed [--cycles]");
+    // --timed adds the block heat bath of timed.hpp after every n steps (n sites), with n*alpha loop redraws
+    // sharing one lift. --timed-only replaces the steps by it and is meant for tests.
+    bool use_cycles=false; int timed=0;
+    for(int a=6;a<argc;++a) {
+        std::string flag=argv[a];
+        if(flag=="--cycles") use_cycles=true;
+        else if(flag=="--timed") timed=1;
+        else if(flag=="--timed-only") timed=2;
+        else require(false,"unknown flag");
+    }
+    require(argc>=6,"Usage: direct model.txt warmup blocks steps_per_block seed [--cycles] [--timed|--timed-only]");
     std::ifstream file(argv[1]); Model m(file);
     int warm=std::stoi(argv[2]), nb=std::stoi(argv[3]), bs=std::stoi(argv[4]);
     require(warm>=0 && nb>0 && bs>0,"bad run length");
     Chain chain(m,std::stoull(argv[5]));
     std::unique_ptr<Cycles> move;
-    if(argc==7)move=std::make_unique<Cycles>(m);
-    auto step=[&](){return move?move->step(chain):chain.step();};
+    if(use_cycles)move=std::make_unique<Cycles>(m);
+    std::unique_ptr<Timed> heat;
+    if(timed)heat=std::make_unique<Timed>(m,PMR_TIMED_CAP);
+    long count=0;
+    auto step=[&]()->bool{
+        if(timed==2){heat->update(chain,m.n*m.alpha);return true;}
+        if(timed && ++count%m.n==0)heat->update(chain,m.n*m.alpha);
+        return move?move->step(chain):chain.step();
+    };
     for(int i=0;i<warm;++i) step();
     size_t n=m.subsets.size();
     std::cout<<std::setprecision(16)<<"block,accept,q";
@@ -33,4 +54,5 @@ int main(int argc,char** argv) try {
 #ifdef PMR_V37
     std::cerr<<"v37 changes "<<chain.v37_changes<<"\n";
 #endif
+    if(heat)heat->report(std::cerr);
 } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }

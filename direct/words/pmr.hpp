@@ -1,5 +1,5 @@
 #ifdef PMR_V37
-#include "closed_proposal.hpp"
+#include "spin_half.hpp"
 #include <map>
 #endif
 // Direct PMR estimator on the product of finite cyclic groups.
@@ -358,6 +358,7 @@ struct Chain {
     V group_of;
     std::vector<V> choices;
     std::shared_ptr<pmr37::Proposal> proposal;
+    std::shared_ptr<pmr37::SpinHalf> spin;
     long v37_changes=0;
     void init_v37() {
         std::map<pmr37::Shift,int> table;
@@ -373,15 +374,36 @@ struct Chain {
             group_of.push_back(result.first->second);
             choices[group_of.back()].push_back(t);
         }
-        proposal=std::make_shared<pmr37::Proposal>(m.dim,shifts);
+        // Preserve the physical diagonal and the aggregate Poisson rates
+        // for binary replicas. The seam score and tags are evaluated below.
+        bool binary=std::all_of(m.dim.begin(),m.dim.end(),[](int d){return d==2;});
+        if(binary) {
+            pmr37::SpinModel in(m.n);
+            for(auto& term:m.diag) {
+                if(term.sites.size()>20) continue; // restored by the seam test
+                D values;
+                for(auto x:term.amp) values.push_back(x.real());
+                in.diagonal_table(term.sites,std::move(values));
+            }
+            for(int j=0;j<int(shifts.size());++j) {
+                double rate=0;
+                for(int t:choices[j]) rate+=m.hop[t].rate;
+                V sites;
+                for(auto e:shifts[j]) sites.push_back(e.first);
+                in.hop(sites,-m.alpha*rate);
+            }
+            spin=std::make_shared<pmr37::SpinHalf>(in,m.beta);
+        } else proposal=std::make_shared<pmr37::Proposal>(m.dim,shifts);
     }
     bool collective() {
-        if(!proposal) init_v37();
+        if(!proposal && !spin) init_v37();
         int offset=integer(m.alpha)*m.n;
         V z(w.root.begin()+offset,w.root.begin()+offset+m.n),labels;
         for(auto h:w.hops) labels.push_back(group_of[h.term]);
         double ratio;
-        if(!proposal->draw(z,labels,gen(),ratio))return false;
+        bool changed=spin ? spin->draw(z,labels,gen(),ratio,pmr37::host_move)
+                          : proposal->draw(z,labels,gen(),ratio);
+        if(!changed) return false;
         Word v;
         v.root=w.root;
         std::copy(z.begin(),z.end(),v.root.begin()+offset);
