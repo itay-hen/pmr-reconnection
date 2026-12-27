@@ -33,6 +33,16 @@ build/thermal h32 9 2 4 0 0.5 0.35 weighted 1024 128 1024 11830300 > build/graph
 
 These examples estimate the same four-site subsystem of the nine-spin Heisenberg model. The graph calculation uses a local change of basis and the `weighted` pre-acceptance measurement. Each job is a single stochastic run. Use multiple starts to assess equilibration. The supplied single-run examples are for the interface only.
 
+### Timed block heat bath
+
+The `--timed` flag adds the update of [timed.hpp](direct/words/timed.hpp) after every N steps, N being the number of sites. It first draws one connection with its conditional probability and lifts the word to event times drawn from their exact conditional law. Under a fixed connection the history of a site is a closed loop inside one copy, or one loop that passes through the copies of a replica cycle in order. The update redraws one such loop of a block of sites given the rest of the configuration. It adds virtual events, then resamples the block states on the resulting grid from the product of transfer matrices. Connection and times are then discarded. No acceptance test is involved, since the chain samples absolute weights and the phases enter the estimators only. Blocks are single sites, and pairs of sites that one hop moves together when the product of their dimensions is at most `PMR_TIMED_CAP` (a compile-time constant, 4 by default). The construction follows `trajectory.hpp` of [itay-hen/upmr-qmc](https://github.com/itay-hen/upmr-qmc).
+
+```sh
+build/direct build/models/mixed3.txt 8192 128 1024 129000 --timed > build/timed.csv
+```
+
+Without the flag the output is unchanged. The flag combines with `--cycles`. `--timed-only` replaces the ordinary steps and is meant for tests. It is not ergodic when a hop moves more sites than a block holds, or when hops that no block contains can only be created together. `python3 tests/check_timed.py` compares all three modes with exact traces on small models. On the four-site and three-site examples the update about halved the scatter between runs at about six times the CPU time, so it gave no gain at equal cost there; larger models were not measured.
+
 ## User-supplied Hamiltonians
 
 The plain text format is white-space delimited. See [examples.py](direct/words/examples.py) for complete examples.
