@@ -1,0 +1,4 @@
+word states 956
+word flux asymmetry 5.008398527960701e-17
+physical states 992 rows sum to 1 within 4.440892098500626e-16 root law normalized 1.1102230246251565e-16
+physical flux asymmetry 7.239808822944225e-17  stationarity |pi K-pi|/max pi 1.3058763979071864e-15 nonzero fluxes 984064

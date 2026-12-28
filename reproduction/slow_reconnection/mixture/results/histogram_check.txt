@@ -1,0 +1,5 @@
+Output of histcheck.py (32 runs of 400000 steps per arm; exact probabilities of all 488 states with at most two hops)
+f 0    states 488 seen 488 tested 488 z rms 1.033 (t31 expectation 1.034) max 3.13 max rel dev 0.1663
+f 0.25 states 488 seen 488 tested 488 z rms 0.965 (t31 expectation 1.034) max 3.08 max rel dev 0.1060
+f 1    states 488 seen 488 tested 488 z rms 0.956 (t31 expectation 1.034) max 3.06 max rel dev 0.0734
+f = 0 against the archive's collective program, same seed: largest difference 4.9e-13.

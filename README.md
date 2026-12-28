@@ -79,4 +79,4 @@ The last command is optional and computationally expensive. It requires MPICH or
 | comparison | 108 short and 32 longer time budgets, with paired direct measurements |
 | figures | Regenerated vector plots and schematics |
 
-Only source code, tests and program documentation belong in the repository. The original divided-difference evaluator used for the collective update is retained with its [license](direct/graphs/LICENSE.overlapPT).
+The folder [reproduction](reproduction/README.md) holds the affine-set and regrouping code, the alternating-spin chain, and the saved runs. Apart from these data, only source code, tests and program documentation belong in the repository. The original divided-difference evaluator used for the collective update is retained with its [license](direct/graphs/LICENSE.overlapPT).
