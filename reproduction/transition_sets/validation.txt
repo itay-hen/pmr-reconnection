@@ -1,0 +1,11 @@
+mixed2 1.8063721132846111
+mixed3 1.658266230358992
+mixed4 1.5521323352819685
+flux 1.7532156715145242
+hot 2.065352915910862
+cold 1.1019976161394736
+six 1.7531111777975545
+eight 1.7530148060520885
+7184 row sums, 7870 coordinates, 6567 connection counts, 779 incompatible, 335 complex, 21176 corrected flux comparisons
+4000 reconstructed full scores and phases checked, largest observed four-site set 16, 98 singleton restrictions, 200 long-list closures passed.
+2000 grouping switches with invariant PMR scores and consistent families.
