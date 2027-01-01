@@ -9,6 +9,7 @@ __pycache__/
 
 # Local builds, results and manuscript files
 /build/
+/cuts/build/
 /results/
 *.tex
 *.bib

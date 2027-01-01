@@ -1,4 +1,10 @@
-# Direct replica reconnection in PMR-QMC
+# Replica reconnection in PMR-QMC
+
+Two methods for the Rényi entropies of arbitrary finite-dimensional systems:
+
+- [cuts](cuts/README.md): sequences with cuts on a ladder of temperatures, without parameters to adjust. This is the code of the paper *Calculating Rényi entropies of arbitrary quantum many-body systems*, with its inputs, seeds, run records and references.
+- `direct`: direct reconnection at one temperature, described below.
+
 
 The direct solver computes reduced-state Rényi moments from one ensemble at a fixed temperature. It has no MPI, parallel-tempering or free-energy solver dependency. The implementation is derived from the direct modules in [itay-hen/pmr-renyi at e66cfc4](https://github.com/itay-hen/pmr-renyi/tree/e66cfc4b0cad8f08220b331779df6570c0c35db8/direct). The optional comparison builds an external baseline from a separate checkout.
 
@@ -24,7 +30,7 @@ The four required arguments following the model are warm-up steps, blocks, steps
 
 ### Choosing an update
 
-Start with the word sampler. It needs the Hamiltonian tables and a family of connections. When translations of order two have linear dependencies, the `--cycles` flag enables [cycle replacements](direct/words/cycles.hpp). A basis of products giving the identity is obtained by binary elimination. With probability 0.30 the sampler proposes replacing a consecutive part of one replica by the unused members of such a product. A random reordering and interleaving is included in its proposal probability. The move changes bond parities that a single-family refresh can leave fixed. Without dependencies the code uses the original sampler.
+Start with the word sampler. It needs the Hamiltonian tables and a family of connections. When translations of order two have linear dependencies, the `--cycles` flag enables [cycle replacements](direct/words/cycles.hpp). A basis of products giving the identity is obtained by binary elimination. With probability 0.30 the sampler proposes replacing a consecutive part of one replica by the unused members of such a product. A random reordering and interleaving is included in its proposal probability. The move changes bond parities that a single-family refresh can leave fixed. Binary elimination can return long products, with up to eight bonds on the 4 x 4 lattice, which are rarely accepted; [cuts/cycles.hpp](cuts/cycles.hpp) shortens them to plaquettes. Without dependencies the code uses the original sampler.
 
 ```sh
 build/direct build/n9_b0.5.txt 8192 128 1024 7390300 --cycles > build/word.csv

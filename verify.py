@@ -8,5 +8,5 @@ for name in ['direct/words/direct','direct/words/enumerate','direct/graphs/therm
     sp.run([os.environ.get('CXX','c++'),'-std=c++20','-O3','-Wall','-Wextra',
             root/(name+'.cpp'),'-o',build/Path(name).name],check=True)
 for path,args in [('direct/words/test',[build/'enumerate']),('direct/graphs/test',[]),
-                  ('direct/controls/two_spin',[]),('bench/validate',[build])]:
+                  ('direct/controls/two_spin',[]),('bench/validate',[build]),('cuts/test',[])]:
     sp.run([sys.executable,root/(path+'.py'),*args],check=True)
